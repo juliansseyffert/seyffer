@@ -58,7 +58,8 @@ row belonged to that group. The gateway's secret check then failed only in that 
 told the cheater whether the row was in the group. On the original code: the gateway rejected 100 percent of tampered answers
 when the row was in the group and 0 percent when it was not; a cheater guessed the hidden layout with 100 percent accuracy.
 Controls (a corrupted stored share, an error in the final answer) were rejected 100 percent of the time in both cases, so the
-leak was specific to errors introduced before the tag multiplication. Version 1 is not included in this repository.
+leak was specific to errors introduced before the tag multiplication. The original code is not included; a replica rebuilt from the
+project notes, which reproduces the leak, is in `prototype/v1_replica.py` with the test `prototype/test_v1_leak.py`.
 
 **The fix, as implemented here (the "no-talk" search).** There is no resharing step. Each custodian's answer is a function of its
 own shares only. A custodian's shares are uniformly random given the secret, so any error it adds is independent of the hidden
@@ -71,7 +72,10 @@ network-level behaviour are not covered.
 **Cost.** No-talk search needs n >= 4·deg + 1 custodians and lowers the secrecy threshold (10 custodians: 3 colluders can read,
 instead of 4 for a design with n >= 2·deg + 1). An alternative design keeps the higher threshold by carrying every value also under
 secret MAC keys and checking a masked random combination before any output (the technique of SPDZ-wise Shamir sharing, Chida et
-al., CRYPTO 2018). That variant is described in the project notes and is not implemented here. Neither variant has a written
+al., CRYPTO 2018). That variant is implemented in `prototype/v2_search.py` (research code, not in the packaged library). In its
+tests a cheating custodian that tampers during the reshare learned the hidden layout with accuracy 1.0 when the tamper check was
+switched off and 0.5 (chance) with it on, over 40 trials per attack, including a coalition of 3 and an attacker guessing the MAC
+key. With 10 custodians that variant needs 4 to read stored rows and tolerates 3 failures. Neither variant has a written
 proof.
 
 ## 5. The gateway's secret check
@@ -99,11 +103,16 @@ All results are from the project notebooks; the scripts in `tests/` and `benchma
 | Exact share scan on a GPU | Exact in 6 of 6 runs; 2.55 ms per query for 100,000 rows with 64 queries per pass (Tesla T4, float64 limbs) | same | Scan step only; random shares; no network; a T4 is slow at float64 |
 | Exact share scan on a CPU | About 0.19 microseconds per text per query, 2 cores, 64 queries per pass | project notebook 18 | Scan step only |
 | Cheating custodians against the no-talk search | Rejected in every trial (four tamper kinds, coalition of `deg`), same reaction whatever the hidden bit | `tests/test_cheating.py` | Stated attacks only |
-| Insider extraction through answers | With full scores an insider rebuilt every stored vector in about 770 queries; one chosen row in about 2,000 queries with top-10 scores | project notebook 16 | Synthetic vectors; the control is query governance at the gateway, which is not in this repository |
+| Prototype fuzzing | 300 malformed inputs at each of 8 entry points: 0 silent wrong answers and 0 crashes after input checks were added; before, 6 of the 8 gave silent wrong answers or crashed | `prototype/fuzz_test.py` | Our own fuzzer; a bug it cannot generate is not found |
+| Prototype against standard test vectors | HKDF-SHA256 (RFC 5869) 3 of 3, AES-256-GCM 6 of 6, Ed25519 (RFC 8032) 2 of 2; sharing, Lagrange weights, products and refresh agree with the independent `galois` library; a second independent implementation of the node maths agreed on 600 random cross-checks | `prototype/test_known_good.py`, `prototype/test_nversion.py` | Checks the code against known answers, not the design |
+| Insider extraction through answers | With full scores an insider rebuilt every stored vector in about 770 queries; one chosen row in about 2,000 queries with top-10 scores | project notebook 16 | Synthetic vectors; the control is query governance at the gateway, which is in `prototype/gateway.py` only |
 
-## 8. Described but not in this repository
+## 8. Research prototype only, or not code at all
 
-These are requirements or future work. None is tested here.
+The first five items below, and the independence checker and release signing named in the deployment rules, are implemented in
+`prototype/` as research code and tested there against stated attacks; none is in the packaged `seyffer/` library. Everything else
+here (hardware keys, mutual TLS, post-quantum key exchange, the model's placement) is a requirement or future work with no code,
+or a policy check that tests a rule without enforcing it.
 
 - **Documents:** authenticated encryption (AES-256-GCM) binding each document to its row, version, group and period, with keys derived per group and period.
 - **Share refresh:** each custodian adds a share of a random sharing of zero every period, so stolen shares go stale; old shares must be deleted everywhere after a refresh; replacing a custodian uses share recovery.
@@ -122,7 +131,7 @@ These are requirements or future work. None is tested here.
 5. **Plain text** exists at the AI model and wherever keys live; a planted document can try to steer the model.
 6. **No proof and no outside review.** A simulation-based proof against `deg` malicious custodians (leakage: numbers of rows, groups, dimensions; number and timing of queries; abort events) is the missing piece. The no-talk argument above is a sketch.
 7. **Encoding.** Fixed-point encoding with scale 2^12 is checked for overflow but its effect on ranking was measured only on synthetic clusters.
-8. **Not tested:** vector-to-vector translation attacks across different embedding models on stored shares, real networks, secure hardware, larger corpora, a second independent implementation of this code.
+8. **Not tested:** vector-to-vector translation attacks across different embedding models on stored shares, real networks, secure hardware, larger corpora, a full second independent implementation (`prototype/field_alt.py` re-implements only the node maths).
 
 ## 10. Related work
 
