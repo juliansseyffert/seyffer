@@ -24,10 +24,12 @@ secret key that no custodian has.
 | `seyffer/fetch.py` | Private fetch: get a stored payload without the custodians learning which one |
 | `tests/` | 54 tests, including cheating-custodian tests that must fail if the check is removed |
 | `benchmarks/` | The real-embedding study (three models, GPU scan, fewer dimensions, the cluster-scan leak test) |
+| `prototype/` | Research code, separate from the library: the MAC-checked search variant, document encryption, node replacement and share refresh, the master-key split, release signing, the independence checker, gateway controls, fuzzing and fault-injection tests. Start with [prototype/README.md](prototype/README.md) |
 
-Not in this repository (described in DESIGN.md as requirements or future work): document encryption, share refresh, the
-master-key split, the MAC-checked variant of the search, output re-randomisation, the query budget and probing detector,
-the independence checker, release signing, and transport security (including post-quantum key exchange).
+In `prototype/` only (research code, flat modules, its own tests): document encryption, share refresh, the master-key split,
+the MAC-checked variant of the search, output re-randomisation, the query budget and probing detector, the independence checker
+and release signing. Not code anywhere: transport security (including post-quantum key exchange), secure hardware and the
+deployment rules; the prototype's checkers test policies, they do not enforce them.
 
 ## Quick start
 
@@ -57,7 +59,8 @@ scores, consistent = open_scores(answers, params)                               
   learn neither which rows matched nor which group a row is in.
 - **Cheating custodians:** the first design of this project leaked the hidden layout to one cheating custodian (see DESIGN.md).
   The no-talk search removes the step where that happened. The tests in `tests/test_cheating.py` check that the gateway reacts
-  identically whatever the hidden bit is.
+  identically whatever the hidden bit is. `prototype/` also has a second fix that keeps the higher secrecy threshold (4 of 10
+  instead of 3) by checking a hidden tamper code before any output.
 - **Wrong answers:** a wrong score vector passes the gateway's check with probability at most 1/p per check (two checks: about 2^-62).
 - **Cost:** at least 4·deg + 1 custodians; every row scanned on every query. Measured on real embedding models: the exact share scan
   runs at 2.55 ms per query for 100,000 rows with 64 queries per pass on a free Colab T4 GPU (scan step only).
